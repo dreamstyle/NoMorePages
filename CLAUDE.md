@@ -10,10 +10,12 @@ NoMorePages is a Google Chrome extension that combines split/paginated web pages
 
 ```
 NoMorePages/
-├── manifest.json          # Chrome extension manifest (v2)
-├── no_more_pages.js       # Core extension logic — pagination detection & URL extraction
+├── manifest.json          # Chrome extension manifest (v3)
+├── background.js          # Service worker — handles script injection
+├── popup.js               # Popup script — triggers content script via message
+├── no_more_pages.js       # Content script — pagination detection & URL extraction
 ├── index.html             # Extension popup HTML
-├── icon.png               # Browser action icon (19x19)
+├── icon.png               # Action icon (19x19)
 ├── config.rb              # Compass/Sass build configuration
 ├── sass/
 │   └── main.scss          # Stylesheet source (currently empty)
@@ -24,31 +26,35 @@ NoMorePages/
 
 ## Tech Stack
 
-- **Runtime:** Vanilla JavaScript with jQuery (no bundler or module system)
-- **Browser API:** Chrome Extensions API (Manifest V2, `activeTab` permission)
+- **Runtime:** Vanilla JavaScript (no external dependencies)
+- **Browser API:** Chrome Extensions API (Manifest V3, `activeTab` + `scripting` permissions)
 - **CSS Build:** Compass/Sass (Ruby) — `main.scss` compiles to `main.css` (gitignored)
 - **No npm/Node.js** — no package.json, no node_modules
 
 ## How the Extension Works
 
-1. `no_more_pages.js` runs as a content script
-2. It finds all `<a>` tags nested inside `<ul><li>` structures
-3. It searches for a link with text `"2"` to identify a pagination element
-4. Once pagination is found, it extracts query-string URLs from sibling links
-5. It builds absolute URLs and stores them in `pagination.list`
+1. User clicks the extension icon — popup (`index.html`) opens
+2. `popup.js` sends a `merge_pages` message to the service worker
+3. `background.js` (service worker) receives the message and injects `no_more_pages.js` into the active tab via `chrome.scripting.executeScript`
+4. `no_more_pages.js` runs in the page context:
+   - Finds all `<a>` tags nested inside `<ul><li>` structures
+   - Searches for a link with text `"2"` to identify a pagination element
+   - Extracts query-string URLs from sibling links
+   - Builds absolute URLs and stores them in `pagination.list`
 
 ## Key Code Conventions
 
 - **Code principles** (stated in source header): "Make it works. Make it amazing. Make it perfect."
-- jQuery is used for all DOM queries and traversal
+- Vanilla JS only — no external libraries (jQuery was removed during MV3 migration)
+- IIFE pattern in content script to avoid polluting global scope
 - Module-like pattern: `pagination` object with `search()` and `save()` methods
-- Tabs for indentation in JS files
+- 2-space indentation in JS files
 - No linter, formatter, or type-checking configured
 
 ## Build & Development
 
 ### Prerequisites
-- Google Chrome
+- Google Chrome (88+)
 - Ruby + Compass gem (for SCSS compilation, if editing styles)
 
 ### Loading the Extension
@@ -66,12 +72,9 @@ There are no automated tests, test runner, or CI/CD pipeline configured.
 
 ## Known Issues / Technical Debt
 
-- **Manifest V2** is deprecated by Chrome; migration to Manifest V3 is needed for continued Chrome Web Store support
-- **background.js** is referenced in `manifest.json` but does not exist in the repo
-- **content_scripts** section in `manifest.json` is commented out — the script is loaded via `index.html` popup instead
-- **jQuery dependency** is used in `no_more_pages.js` but not bundled or declared; it must be available in the page context
 - **Pagination detection** relies on finding a link with exact text `"2"`, which is a fragile heuristic
 - `main.scss` is empty — no custom styles are compiled yet
+- No actual page-merging logic yet — the extension detects pagination URLs but doesn't fetch/combine content
 
 ## Git Workflow
 
